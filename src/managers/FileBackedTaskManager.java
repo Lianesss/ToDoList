@@ -8,6 +8,7 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,6 +20,7 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
         this.file = file;
     }
 
+    // Сохранение задачи в строку
     public static String toString(Task task) {
         TaskType type = TaskType.TASK; // По умолчанию обычная задача
         String epicId = "";
@@ -35,8 +37,9 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
                 + "," + task.getDescription() + "," + epicId;
     }
 
+    // Создания задачи из строки
     public static Task fromString(String value) {
-        String[] fields = value.split(",", -1);
+        String[] fields = value.split(",", -1); // -1 чтобы пустое место тоже сохранял
 
         int id = Integer.parseInt(fields[0]);
         TaskType type = TaskType.valueOf(fields[1]);
@@ -56,6 +59,7 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
 
     }
 
+    // Сохранение менеджера в файл
     public static String toString(HistoryManager manager) {
         List<Task> history = manager.getHistory();
         if (history.isEmpty()) {
@@ -72,9 +76,11 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
         return result;
     }
 
+    // Восстановление менеджера из файла
     public static List<Integer> historyFromString(String value) {
         List<Integer> ids = new ArrayList<>();
 
+        // Строка не существует и строка пустая
         if (value == null || value.isEmpty()) {
             return ids;
         }
@@ -86,22 +92,23 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
         return ids;
     }
 
-    // TODO: Заглушка
+    // Восстановление данных менеджера из файла при запуске приложения
     public static FileBackedTaskManager loadFromFile(File file) {
         FileBackedTaskManager manager = new FileBackedTaskManager(file);
 
         // До пустой строки
         try {
-            String content = Files.readString(file.toPath());
+            String content = Files.readString(Path.of(file.getPath()));
             String[] lines = content.split("\n");
 
             int i = 1;
 
+            // isBlank() - не пустая и не состоит из пробела
             while (i < lines.length && !lines[i].isBlank()) {
                 Task task = fromString(lines[i]);
 
-                if (task instanceof Epic) {
-                    manager.epics.put(task.getId(), (Epic) task);
+                if (task instanceof Epic epic) {
+                    manager.epics.put(task.getId(), epic);
                 } else if (task instanceof SubTask subTask) {
                     manager.subTasks.put(subTask.getId(), subTask);
 
@@ -124,22 +131,25 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
             // Пропускаем пустую строку
             i++;
 
-            // TODO Восстановление истории
+            // Восстановление истории
             if (i < lines.length && !lines[i].isBlank()) {
                 List<Integer> historyIds = historyFromString(lines[i]);
 
+                // Для каждого id ищем свое хранилище
                 for (Integer id : historyIds) {
-                    // Ищем в обычных задачах
-                    Task task = manager.tasks.get(id);
-                    // Ищем в эпиках
-                    if (task == null) {
+                    Task task = null;
+
+                    if (manager.tasks.containsKey(id)) {
+                        task = manager.tasks.get(id);
+
+                    } else if (manager.epics.containsKey(id)) {
                         task = manager.epics.get(id);
-                    }
-                    // Ищем в сабтасках
-                    if (task == null) {
+
+                    } else if (manager.subTasks.containsKey(id)) {
                         task = manager.subTasks.get(id);
                     }
-                    // Нашли - добавляем в историю
+
+                    // Если нашли - добавляем в историю
                     if (task != null) {
                         manager.historyManager.add(task);
                     }
@@ -152,6 +162,7 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
         return manager;
     }
 
+    // Сохранение в файл
     private void save() {
         try (FileWriter writer = new FileWriter(file)) {
             writer.write("id,type,name,status,description,epic\n");
