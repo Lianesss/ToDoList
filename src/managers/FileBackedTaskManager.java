@@ -25,7 +25,6 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
         TaskType type = TaskType.TASK; // По умолчанию обычная задача
         String epicId = "";
 
-        // если task это SubTask, то дай работать с ним через объект subTask
         if (task instanceof SubTask subTask) {
             type = TaskType.SUBTASK;
             epicId = String.valueOf(subTask.getEpicId());
@@ -59,7 +58,7 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
 
     }
 
-    // Сохранение менеджера в файл
+    // Сохранение менеджера истории в файл
     public static String toString(HistoryManager manager) {
         List<Task> history = manager.getHistory();
         if (history.isEmpty()) {
@@ -76,11 +75,11 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
         return result;
     }
 
-    // Восстановление менеджера из файла
+    // Восстановление менеджера истории из файла
     public static List<Integer> historyFromString(String value) {
         List<Integer> ids = new ArrayList<>();
 
-        // Строка не существует и строка пустая
+        // Строка не существует или строка пустая
         if (value == null || value.isEmpty()) {
             return ids;
         }
@@ -120,7 +119,6 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
                     manager.tasks.put(task.getId(), task);
                 }
 
-                // Запоминаем самый большой id, который уже есть в файле и обновляем счётчик id
                 if (task.getId() >= manager.idCounter) {
                     manager.idCounter = task.getId() + 1;
                 }
@@ -160,6 +158,37 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
         }
 
         return manager;
+    }
+
+    public static void main(String[] args) {
+        File file = new File("tasks.csv");
+        FileBackedTaskManager manager = new FileBackedTaskManager(file);
+
+        Task task1 = manager.createTask(new Task("Задача 1", "Описание 1"));
+        Task task2 = manager.createTask(new Task("Задача 2", "Описание 2"));
+
+        Epic epic = manager.createEpic(new Epic("Эпик 1", "Описание эпика 1"));
+
+        SubTask sub1 = manager.createSubTask(new SubTask("Сабтаск 1", "Описание 1", epic.getId()));
+        SubTask sub2 = manager.createSubTask(new SubTask("Сабтаск 2", "Описание 2", epic.getId()));
+
+        // Запрос задач, чтобы заполнилась история
+        manager.getTaskById(task1.getId());
+        manager.getEpicById(epic.getId());
+        manager.getSubTaskById(sub1.getId());
+        manager.getTaskById(task2.getId());
+
+        System.out.println("История до сохранения: " + manager.getHistory());
+
+        // Новый менеджер из файла
+        FileBackedTaskManager manager2 = FileBackedTaskManager.loadFromFile(file);
+
+        // Проверка
+        System.out.println("\n--- После загрузки из файла ---");
+        System.out.println("Задачи: " + manager2.getAllTasks());
+        System.out.println("Эпики: " + manager2.getAllEpics());
+        System.out.println("Подзадачи: " + manager2.getAllSubTasks());
+        System.out.println("История: " + manager2.getHistory());
     }
 
     // Сохранение в файл
