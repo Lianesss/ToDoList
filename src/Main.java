@@ -10,13 +10,13 @@ public class Main {
         File file = new File("tasks.csv");
         FileBackedTaskManager manager = new FileBackedTaskManager(file);
 
-        Task task1 = manager.createTask(new Task("Купить молоко", "Описание 1"));
-        Task task2 = manager.createTask(new Task("Погулять", "Описание 2"));
+        Task task1 = manager.createTask(new Task("таск 1", "Описание 1"));
+        Task task2 = manager.createTask(new Task("таск 2", "Описание 2"));
 
-        Epic epic = manager.createEpic(new Epic("Переезд", "Описание эпика"));
+        Epic epic = manager.createEpic(new Epic("эпик", "Описание эпика"));
 
-        SubTask sub1 = manager.createSubTask(new SubTask("Собрать коробки", "Описание", epic.getId()));
-        SubTask sub2 = manager.createSubTask(new SubTask("Упаковать вещи", "Описание", epic.getId()));
+        SubTask sub1 = manager.createSubTask(new SubTask("сабтаск 1", "Описание 1", epic.getId()));
+        SubTask sub2 = manager.createSubTask(new SubTask("сабтаск 2", "Описание 2", epic.getId()));
 
         manager.getTaskById(task1.getId());
         manager.getEpicById(epic.getId());
@@ -27,7 +27,7 @@ public class Main {
 
         FileBackedTaskManager manager2 = FileBackedTaskManager.loadFromFile(file);
 
-        System.out.println("\n=== После загрузки из файла ===");
+        System.out.println("\n--- После загрузки из файла ---");
         System.out.println("Задачи: " + manager2.getAllTasks());
         System.out.println("Эпики: " + manager2.getAllEpics());
         System.out.println("Подзадачи: " + manager2.getAllSubTasks());
