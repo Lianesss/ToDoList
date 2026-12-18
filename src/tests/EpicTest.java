@@ -38,18 +38,45 @@ class EpicTest {
 
     }
 
-    //All SubTask with status Done
+    // All SubTask with status Done
     @Test
-    void shouldBeNewWhenAllSubtasksDone() {
+    void shouldBeDoneWhenAllSubtasksDone() {
         SubTask sub1 = manager.createSubTask(new SubTask("Подзадача 1", "Описание", epic.getId()));
         SubTask sub2 = manager.createSubTask(new SubTask("Подзадача 2", "Описание", epic.getId()));
 
         sub1.setStatus(TaskStatus.DONE);
         sub2.setStatus(TaskStatus.DONE);
 
-        manager.updateTask(sub1);
-        manager.updateTask(sub2);
+        manager.updateSubTask(sub1);
+        manager.updateSubTask(sub2);
 
         assertEquals(TaskStatus.DONE, epic.getStatus());
+    }
+
+
+    // SubTask with status New and Done
+    @Test
+    void shouldBeInProgressWhenSubtasksNewAndDone() {
+        SubTask sub1 = manager.createSubTask(new SubTask("Подзадача 1", "Описание", epic.getId()));
+        SubTask sub2 = manager.createSubTask(new SubTask("Подзадача 2", "Описание", epic.getId()));
+
+        sub1.setStatus(TaskStatus.DONE);
+
+        manager.updateSubTask(sub2);
+
+        assertEquals(TaskStatus.IN_PROGRESS, epic.getStatus());
+    }
+
+    // SubTask with status In progress
+    @Test
+    void shouldBeInProgressWhenAnySubtasksInProgress() {
+        SubTask sub1 = manager.createSubTask(new SubTask("Подзадача 1", "Описание", epic.getId()));
+        SubTask sub2 = manager.createSubTask(new SubTask("Подзадача 2", "Описание", epic.getId()));
+
+        sub1.setStatus(TaskStatus.IN_PROGRESS);
+
+        manager.updateSubTask(sub1);
+
+        assertEquals(TaskStatus.IN_PROGRESS, epic.getStatus());
     }
 }
