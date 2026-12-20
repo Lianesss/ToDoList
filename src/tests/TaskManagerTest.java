@@ -314,4 +314,43 @@ abstract class TaskManagerTest {
         assertEquals(Duration.ofMinutes(75), savedEpic.getDuration());
         assertEquals(LocalDateTime.of(2026, 12, 20, 10, 0), savedEpic.getStartTime());
     }
+
+    // 8. Сортировка по startTime
+    @Test
+    void shouldSortTasksByStartTime() {
+        Task task1 = new Task("Задача 1", "Описание");
+        task1.setStartTime(LocalDateTime.of(2026, 12, 20, 12, 0));
+        manager.createTask(task1);
+
+        Task task2 = new Task("Задача 2", "Описание");
+        task2.setStartTime(LocalDateTime.of(2026, 12, 20, 10, 0));
+        manager.createTask(task2);
+
+        List<Task> prioritized = manager.getPrioritizedTasks();
+
+        assertEquals(task2, prioritized.get(0));
+        assertEquals(task1, prioritized.get(1));
+    }
+
+    // Без startTime в конец
+    @Test
+    void shouldPutTasksWithoutStartTimeAtTheEnd() {
+        Task taskWithoutTime = new Task("Без времени", "Описание");
+        manager.createTask(taskWithoutTime);
+
+        Task taskWithTime = new Task("С временем", "Описание");
+        taskWithTime.setStartTime(LocalDateTime.of(2026, 12, 20, 10, 0));
+        manager.createTask(taskWithTime);
+
+        List<Task> prioritized = manager.getPrioritizedTasks();
+
+        assertEquals(taskWithTime, prioritized.get(0));
+        assertEquals(taskWithoutTime, prioritized.get(1));
+    }
+
+    // Список пустой
+    @Test
+    void shouldReturnEmptyPrioritizedListWhenNoTasks() {
+        assertTrue(manager.getPrioritizedTasks().isEmpty());
+    }
 }

@@ -9,10 +9,7 @@ import models.TaskStatus;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 public class InMemoryTaskManager implements TaskManager {
 
@@ -21,6 +18,13 @@ public class InMemoryTaskManager implements TaskManager {
     protected final Map<Integer, Epic> epics = new HashMap<>();
     protected final Map<Integer, Task> tasks = new HashMap<>();
     protected final Map<Integer, SubTask> subTasks = new HashMap<>();
+
+    private final Set<Task> prioritizedTasks = new TreeSet<>(
+            // Перегруженная версия метода comparing(какое сравнение, правило сравнения сравнений)
+            // Comparator.nullsLast - если null в конец
+            Comparator.comparing(Task::getStartTime, Comparator.nullsLast(LocalDateTime::compareTo))
+                    .thenComparing(Task::getId) // если одинаковые по id
+    );
 
     protected int idCounter = 1;
 
@@ -75,6 +79,7 @@ public class InMemoryTaskManager implements TaskManager {
         int newId = generateId();
         task.setId(newId);
         tasks.put(newId, task);
+        prioritizedTasks.add(task);
         return task;
     }
 
@@ -101,6 +106,7 @@ public class InMemoryTaskManager implements TaskManager {
 
         updateEpicStatus(epic);
         updateEpicTime(epic);
+        prioritizedTasks.add(subTask);
         return subTask;
     }
 
@@ -170,7 +176,9 @@ public class InMemoryTaskManager implements TaskManager {
     @Override
     public void updateTask(Task task) {
         if (tasks.containsKey(task.getId())) {
+            prioritizedTasks.remove(task);
             tasks.put(task.getId(), task);
+            prioritizedTasks.add(task);
         }
     }
 
@@ -186,6 +194,8 @@ public class InMemoryTaskManager implements TaskManager {
     @Override
     public void updateSubTask(SubTask subTask) {
         if (subTask != null && subTasks.containsKey(subTask.getId())) {
+            prioritizedTasks.remove(subTask);
+
             SubTask savedSubTask = subTasks.get(subTask.getId());
 
             // Если у подзадачи поменялся эпик — перепривязываем
@@ -206,6 +216,7 @@ public class InMemoryTaskManager implements TaskManager {
             }
 
             subTasks.put(subTask.getId(), subTask);
+            prioritizedTasks.add(subTask);
 
             Epic epic = epics.get(subTask.getEpicId());
             if (epic != null) {
@@ -219,6 +230,7 @@ public class InMemoryTaskManager implements TaskManager {
     public void deleteAllTasks() {
         for (Task task : tasks.values()) {
             historyManager.remove(task.getId());
+            prioritizedTasks.remove(task);
         }
 
         tasks.clear();
@@ -241,6 +253,7 @@ public class InMemoryTaskManager implements TaskManager {
     public void deleteAllSubTasks() {
         for (SubTask subTask : subTasks.values()) {
             historyManager.remove(subTask.getId());
+            prioritizedTasks.remove(subTask);
         }
         for (Epic epic : epics.values()) {
             epic.clearSubtaskIds();
@@ -252,7 +265,10 @@ public class InMemoryTaskManager implements TaskManager {
 
     @Override
     public void deleteTaskById(int id) {
-        tasks.remove(id);
+        Task task = tasks.remove(id);
+        if (task != null) {
+            prioritizedTasks.remove(task);
+        }
         historyManager.remove(id);
     }
 
@@ -273,7 +289,10 @@ public class InMemoryTaskManager implements TaskManager {
         SubTask subTask = subTasks.remove(id);
 
         if (subTask != null) {
+            prioritizedTasks.remove(subTask);
+
             Epic epic = epics.get(subTask.getEpicId());
+
             if (epic != null) {
                 epic.removeSubtaskId(id);
                 updateEpicStatus(epic);
@@ -282,6 +301,7 @@ public class InMemoryTaskManager implements TaskManager {
 
             historyManager.remove(id);
         }
+
     }
 
     @Override
@@ -304,5 +324,10 @@ public class InMemoryTaskManager implements TaskManager {
     @Override
     public List<Task> getHistory() {
         return historyManager.getHistory();
+    }
+
+    @Override
+    public List<Task> getPrioritizedTasks() {
+        return new ArrayList<>(prioritizedTasks);
     }
 }

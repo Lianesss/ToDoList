@@ -53,7 +53,7 @@ public class InMemoryHistoryManager implements HistoryManager {
         node.prev = null;
         node.next = null;
     }
-    
+
     private List<Task> getTasks() {
         List<Task> result = new ArrayList<>();
         Node current = head;
