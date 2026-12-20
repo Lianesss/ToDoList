@@ -8,16 +8,19 @@ import models.TaskStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 //abstract - заготовка для наследников(наследники должны будут реализовывать)
 abstract class TaskManagerTest {
     protected TaskManager manager;
 
-    protected abstract TaskManager createManager();
+    protected abstract TaskManager createManager() throws IOException;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws IOException {
         manager = createManager();
     }
 
@@ -188,6 +191,91 @@ abstract class TaskManagerTest {
     }
 
     // 5. SubTasks
-    
+    // a. Стандартное поведение
+    @Test
+    void shouldCreateAndGetSubTask() {
+        Epic epic = manager.createEpic(new Epic("Эпик", "Описание"));
+        SubTask subTask = manager.createSubTask(new SubTask("Подзадача", "Описание", epic.getId()));
+        assertNotNull(subTask);
+        assertEquals(subTask, manager.getSubTaskById(subTask.getId()));
+    }
 
+    @Test
+    void shouldUpdateSubTask() {
+        Epic epic = manager.createEpic(new Epic("Эпик", "Описание"));
+        SubTask subTask = manager.createSubTask(new SubTask("Подзадача", "Описание", epic.getId()));
+        subTask.setName("Новая подзадача");
+        subTask.setStatus(TaskStatus.DONE);
+        manager.updateSubTask(subTask);
+
+        SubTask updated = manager.getSubTaskById(subTask.getId());
+        assertEquals("Новая подзадача", updated.getName());
+        assertEquals(TaskStatus.DONE, updated.getStatus());
+    }
+
+    @Test
+    void shouldDeleteSubTaskById() {
+        Epic epic = manager.createEpic(new Epic("Эпик", "Описание"));
+        SubTask subTask = manager.createSubTask(new SubTask("Подзадача", "Описание", epic.getId()));
+        manager.deleteSubTaskById(subTask.getId());
+        assertNull(manager.getSubTaskById(subTask.getId()));
+    }
+
+    @Test
+    void shouldDeleteAllSubTasks() {
+        Epic epic = manager.createEpic(new Epic("Эпик", "Описание"));
+        manager.createSubTask(new SubTask("Подзадача 1", "Описание", epic.getId()));
+        manager.createSubTask(new SubTask("Подзадача 2", "Описание", epic.getId()));
+        manager.deleteAllSubTasks();
+        assertTrue(manager.getAllSubTasks().isEmpty());
+    }
+
+    @Test
+    void shouldGetSubTasksOfEpic() {
+        Epic epic = manager.createEpic(new Epic("Эпик", "Описание"));
+        SubTask sub1 = manager.createSubTask(new SubTask("Подзадача 1", "Описание", epic.getId()));
+        SubTask sub2 = manager.createSubTask(new SubTask("Подзадача 2", "Описание", epic.getId()));
+
+        List<SubTask> subTasks = manager.getSubTaskOfEpic(epic.getId());
+        assertEquals(2, subTasks.size());
+        assertTrue(subTasks.contains(sub1));
+        assertTrue(subTasks.contains(sub2));
+    }
+
+    // Пустой список
+    @Test
+    void shouldReturnEmptyListWhenNoSubTasks() {
+        assertTrue(manager.getAllSubTasks().isEmpty());
+    }
+
+    @Test
+    void shouldReturnEmptyListForEpicWithoutSubTasks() {
+        Epic epic = manager.createEpic(new Epic("Эпик", "Описание"));
+        assertTrue(manager.getSubTaskOfEpic(epic.getId()).isEmpty());
+    }
+
+    // Несуществующий идентификатор
+    @Test
+    void shouldReturnNullForNonExistentSubTask() {
+        assertNull(manager.getSubTaskById(-1));
+        assertNull(manager.getSubTaskById(0));
+        assertNull(manager.getSubTaskById(9999));
+    }
+
+    @Test
+    void shouldReturnEmptyListForNonExistentEpicSubTasks() {
+        assertTrue(manager.getSubTaskOfEpic(999).isEmpty());
+    }
+
+    // 6. History
+    // Стандартное поведение
+    @Test
+    void shouldAddToHistoryWhenGetById() {
+        Task task = manager.createTask(new Task("Задача", "Описание"));
+        manager.getTaskById(task.getId());
+
+        List<Task> history = manager.getHistory();
+        assertEquals(1, history.size());
+        assertEquals(task, history.get(0));
+    }
 }
