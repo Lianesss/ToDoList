@@ -7,6 +7,8 @@ import models.SubTask;
 import models.Task;
 import models.TaskStatus;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -98,6 +100,7 @@ public class InMemoryTaskManager implements TaskManager {
         epic.addSubtaskId(newId);
 
         updateEpicStatus(epic);
+        updateEpicTime(epic);
         return subTask;
     }
 
@@ -136,6 +139,34 @@ public class InMemoryTaskManager implements TaskManager {
         }
     }
 
+    private void updateEpicTime(Epic epic) {
+        List<SubTask> subTasks = getSubTaskOfEpic(epic.getId());
+
+        if (subTasks.isEmpty()) {
+            epic.setDuration(Duration.ZERO);
+            epic.setStartTime(null);
+            return;
+        }
+
+        Duration totalDuration = Duration.ZERO;
+        LocalDateTime earliestStart = null;
+
+        for (SubTask subTask : subTasks) {
+            if (subTask.getDuration() != null) {
+                totalDuration = totalDuration.plus(subTask.getDuration());
+            }
+            // isBeFore - проверяет, находится ли одна дата раньше другой
+            if (subTask.getStartTime() != null) {
+                if (earliestStart == null || subTask.getStartTime().isBefore(earliestStart)) {
+                    earliestStart = subTask.getStartTime();
+                }
+            }
+        }
+
+        epic.setDuration(totalDuration);
+        epic.setStartTime(earliestStart);
+    }
+
     @Override
     public void updateTask(Task task) {
         if (tasks.containsKey(task.getId())) {
@@ -163,12 +194,14 @@ public class InMemoryTaskManager implements TaskManager {
                 if (oldEpic != null) {
                     oldEpic.removeSubtaskId(subTask.getId());
                     updateEpicStatus(oldEpic);
+                    updateEpicTime(oldEpic);
                 }
 
                 Epic newEpic = epics.get(subTask.getEpicId());
                 if (newEpic != null) {
                     newEpic.addSubtaskId(subTask.getId());
                     updateEpicStatus(newEpic);
+                    updateEpicTime(newEpic);
                 }
             }
 
@@ -177,6 +210,7 @@ public class InMemoryTaskManager implements TaskManager {
             Epic epic = epics.get(subTask.getEpicId());
             if (epic != null) {
                 updateEpicStatus(epic);
+                updateEpicTime(epic);
             }
         }
     }
@@ -211,6 +245,7 @@ public class InMemoryTaskManager implements TaskManager {
         for (Epic epic : epics.values()) {
             epic.clearSubtaskIds();
             updateEpicStatus(epic);
+            updateEpicTime(epic);
         }
         subTasks.clear();
     }
@@ -242,6 +277,7 @@ public class InMemoryTaskManager implements TaskManager {
             if (epic != null) {
                 epic.removeSubtaskId(id);
                 updateEpicStatus(epic);
+                updateEpicTime(epic);
             }
 
             historyManager.remove(id);
