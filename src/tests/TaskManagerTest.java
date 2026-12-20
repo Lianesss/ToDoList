@@ -9,6 +9,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -277,5 +279,39 @@ abstract class TaskManagerTest {
         List<Task> history = manager.getHistory();
         assertEquals(1, history.size());
         assertEquals(task, history.get(0));
+    }
+
+    // 7. Продолжительность и время старта
+    @Test
+    void shouldSaveAndGetTaskDurationAndStartTime() {
+        Task task = new Task("Задача", "Описание");
+        task.setDuration(Duration.ofMinutes(60));
+        task.setStartTime(LocalDateTime.of(2026, 12, 20, 10, 0));
+
+        Task created = manager.createTask(task);
+
+        assertEquals(Duration.ofMinutes(60), created.getDuration());
+        assertEquals(LocalDateTime.of(2026, 12, 20, 10, 0), created.getStartTime());
+        assertEquals(LocalDateTime.of(2026, 12, 20, 11, 0), created.getEndTime());
+    }
+
+    @Test
+    void shouldCalculateEpicTimeFromSubtasks() {
+        Epic epic = manager.createEpic(new Epic("Эпик", "Описание"));
+
+        SubTask sub1 = new SubTask("Подзадача 1", "Описание", epic.getId());
+        sub1.setDuration(Duration.ofMinutes(30));
+        sub1.setStartTime(LocalDateTime.of(2026, 12, 20, 11, 0));
+        manager.createSubTask(sub1);
+
+        SubTask sub2 = new SubTask("Подзадача 2", "Описание", epic.getId());
+        sub2.setDuration(Duration.ofMinutes(45));
+        sub2.setStartTime(LocalDateTime.of(2026, 12, 20, 10, 0));
+        manager.createSubTask(sub2);
+
+        Epic savedEpic = manager.getEpicById(epic.getId());
+
+        assertEquals(Duration.ofMinutes(75), savedEpic.getDuration());
+        assertEquals(LocalDateTime.of(2026, 12, 20, 10, 0), savedEpic.getStartTime());
     }
 }
