@@ -9,6 +9,8 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,8 +34,18 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
             type = TaskType.EPIC;
         }
 
+        String duration = "";
+        if (task.getDuration() != null) {
+            duration = String.valueOf(task.getDuration().toMinutes());
+        }
+
+        String startTime = "";
+        if (task.getStartTime() != null) {
+            startTime = task.getStartTime().toString();
+        }
+
         return task.getId() + "," + type + "," + task.getName() + "," + task.getStatus()
-                + "," + task.getDescription() + "," + epicId;
+                + "," + task.getDescription() + "," + epicId + "," + duration + "," + startTime;
     }
 
     // Создания задачи из строки
@@ -46,7 +58,17 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
         TaskStatus status = TaskStatus.valueOf(fields[3]);
         String description = fields[4];
 
-        return switch (type) {
+        Duration duration = null;
+        if (fields.length > 6 && !fields[6].isEmpty()) {
+            duration = Duration.ofMinutes(Integer.parseInt(fields[6]));
+        }
+
+        LocalDateTime startTime = null;
+        if (fields.length > 7 && !fields[7].isEmpty()) {
+            startTime = LocalDateTime.parse(fields[7]);
+        }
+
+        Task task = switch (type) {
             case TASK -> new Task(name, description, id, status);
             case EPIC -> new Epic(name, description, id, status);
             case SUBTASK -> {
@@ -56,6 +78,9 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
             }
         };
 
+        task.setDuration(duration);
+        task.setStartTime(startTime);
+        return task;
     }
 
     // Сохранение менеджера истории в файл
@@ -159,7 +184,7 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
 
         return manager;
     }
-    
+
 
     // Сохранение в файл
     private void save() {
