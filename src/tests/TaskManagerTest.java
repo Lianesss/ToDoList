@@ -353,4 +353,38 @@ abstract class TaskManagerTest {
     void shouldReturnEmptyPrioritizedListWhenNoTasks() {
         assertTrue(manager.getPrioritizedTasks().isEmpty());
     }
+
+    // 9. Тесты пересечения
+    @Test
+    void shouldNotCreateTaskIfTimeOverlaps() {
+        Task task1 = new Task("Задача 1", "Описание");
+        task1.setStartTime(LocalDateTime.of(2026, 12, 20, 10, 0));
+        task1.setDuration(Duration.ofMinutes(60));
+        manager.createTask(task1);
+
+        Task task2 = new Task("Задача 2", "Описание");
+        task2.setStartTime(LocalDateTime.of(2026, 12, 20, 10, 30));
+        task2.setDuration(Duration.ofMinutes(60));
+
+        Task created = manager.createTask(task2);
+
+        // assertNotNull(created);
+        assertNull(created); // не должна создаться
+    }
+
+    @Test
+    void shouldCreateTaskIfNoTimeOverlap() {
+        Task task1 = new Task("Задача 1", "Описание");
+        task1.setStartTime(LocalDateTime.of(2026, 12, 20, 10, 0));
+        task1.setDuration(Duration.ofMinutes(60));
+        manager.createTask(task1);
+
+        Task task2 = new Task("Задача 2", "Описание");
+        task2.setStartTime(LocalDateTime.of(2026, 12, 20, 11, 0));
+        task2.setDuration(Duration.ofMinutes(60));
+
+        Task created = manager.createTask(task2);
+
+        assertNotNull(created); // должна создаться
+    }
 }

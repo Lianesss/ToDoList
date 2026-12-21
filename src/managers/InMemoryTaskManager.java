@@ -26,6 +26,8 @@ public class InMemoryTaskManager implements TaskManager {
                     .thenComparing(Task::getId) // если одинаковые по id
     );
 
+    private final Set<LocalDateTime> busySlots = new HashSet<>();
+
     protected int idCounter = 1;
 
     private int generateId() {
@@ -76,10 +78,15 @@ public class InMemoryTaskManager implements TaskManager {
 
     @Override
     public Task createTask(Task task) {
+        if (hasTimeOverlap(task)) {
+            return null;
+        }
+
         int newId = generateId();
         task.setId(newId);
         tasks.put(newId, task);
         prioritizedTasks.add(task);
+        markSlotsAsBusy(task);
         return task;
     }
 
@@ -93,6 +100,10 @@ public class InMemoryTaskManager implements TaskManager {
 
     @Override
     public SubTask createSubTask(SubTask subTask) {
+        if (hasTimeOverlap(subTask)) {
+            return null;
+        }
+
         Epic epic = epics.get(subTask.getEpicId());
         if (epic == null) {
             return null;
@@ -107,6 +118,7 @@ public class InMemoryTaskManager implements TaskManager {
         updateEpicStatus(epic);
         updateEpicTime(epic);
         prioritizedTasks.add(subTask);
+        markSlotsAsBusy(subTask);
         return subTask;
     }
 
@@ -175,10 +187,17 @@ public class InMemoryTaskManager implements TaskManager {
 
     @Override
     public void updateTask(Task task) {
+        if (hasTimeOverlap(task)) {
+            return;
+        }
+
         if (tasks.containsKey(task.getId())) {
-            prioritizedTasks.remove(task);
+            Task oldTask = tasks.get(task.getId());
+            freeSlots(oldTask);
+            prioritizedTasks.remove(oldTask);
             tasks.put(task.getId(), task);
             prioritizedTasks.add(task);
+            markSlotsAsBusy(task);
         }
     }
 
@@ -193,10 +212,14 @@ public class InMemoryTaskManager implements TaskManager {
 
     @Override
     public void updateSubTask(SubTask subTask) {
-        if (subTask != null && subTasks.containsKey(subTask.getId())) {
-            prioritizedTasks.remove(subTask);
+        if (hasTimeOverlap(subTask)) {
+            return;
+        }
 
+        if (subTasks.containsKey(subTask.getId())) {
             SubTask savedSubTask = subTasks.get(subTask.getId());
+            freeSlots(savedSubTask);
+            prioritizedTasks.remove(subTask);
 
             // Если у подзадачи поменялся эпик — перепривязываем
             if (savedSubTask.getEpicId() != subTask.getEpicId()) {
@@ -217,6 +240,7 @@ public class InMemoryTaskManager implements TaskManager {
 
             subTasks.put(subTask.getId(), subTask);
             prioritizedTasks.add(subTask);
+            markSlotsAsBusy(subTask);
 
             Epic epic = epics.get(subTask.getEpicId());
             if (epic != null) {
@@ -267,6 +291,7 @@ public class InMemoryTaskManager implements TaskManager {
     public void deleteTaskById(int id) {
         Task task = tasks.remove(id);
         if (task != null) {
+            freeSlots(task);
             prioritizedTasks.remove(task);
         }
         historyManager.remove(id);
@@ -289,6 +314,7 @@ public class InMemoryTaskManager implements TaskManager {
         SubTask subTask = subTasks.remove(id);
 
         if (subTask != null) {
+            freeSlots(subTask);
             prioritizedTasks.remove(subTask);
 
             Epic epic = epics.get(subTask.getEpicId());
@@ -329,5 +355,84 @@ public class InMemoryTaskManager implements TaskManager {
     @Override
     public List<Task> getPrioritizedTasks() {
         return new ArrayList<>(prioritizedTasks);
+    }
+
+    // Пересечение по времени
+//    private boolean hasTimeOverlap(Task newTask) {
+//        if (newTask.getStartTime() == null || newTask.getDuration() == null) {
+//            return false;
+//        }
+//
+//        LocalDateTime newStart = newTask.getStartTime();
+//        LocalDateTime newEnd = newTask.getEndTime();
+//
+//        for (Task sushchestvuyushchaya : getPrioritizedTasks()) {
+//            // Чтобы не было пересечения сама с собой
+//            if (sushchestvuyushchaya.getId() == newTask.getId()) {
+//                continue;
+//            }
+//
+//            // если нет начала и конца нет смысла сравнивать
+//            if (sushchestvuyushchaya.getStartTime() == null || sushchestvuyushchaya.getEndTime() == null) {
+//                continue;
+//            }
+//
+//            LocalDateTime existStart = sushchestvuyushchaya.getStartTime();
+//            LocalDateTime existEnd = sushchestvuyushchaya.getEndTime();
+//
+//            // 10(ns) < 13(eE) and 11(eS) < 12(nE) - пересечется
+//            // 10(ns) < 14(eE) and 13(eS) < 12(nE) - не пересечется
+//            if (newStart.isBefore(existEnd) && existStart.isBefore(newEnd)) {
+//                return true;
+//            }
+//        }
+//        return false;
+//    }
+
+    // Отметка слотов занятыми
+    private void markSlotsAsBusy(Task task) {
+        if (task.getStartTime() == null || task.getDuration() == null) {
+            return;
+        }
+
+        LocalDateTime start = task.getStartTime();
+        LocalDateTime end = task.getEndTime();
+
+        while (start.isBefore(end)) {
+            busySlots.add(start);
+            start = start.plusMinutes(15);
+        }
+    }
+
+    // Освобождение занятых слотов
+    private void freeSlots(Task task) {
+        if (task.getStartTime() == null || task.getDuration() == null) {
+            return;
+        }
+
+        LocalDateTime start = task.getStartTime();
+        LocalDateTime end = task.getEndTime();
+
+        while (start.isBefore(end)) {
+            busySlots.remove(start);
+            start = start.plusMinutes(15);
+        }
+    }
+
+    private boolean hasTimeOverlap(Task newTask) {
+        if (newTask.getStartTime() == null || newTask.getDuration() == null) {
+            return false;
+        }
+
+        LocalDateTime start = newTask.getStartTime();
+        LocalDateTime end = newTask.getEndTime();
+
+        while (start.isBefore(end)) {
+            if (busySlots.contains(start)) {
+                return true;
+            }
+            start = start.plusMinutes(15);
+        }
+        return false;
     }
 }
