@@ -19,7 +19,7 @@ public class InMemoryTaskManager implements TaskManager {
     protected final Map<Integer, Task> tasks = new HashMap<>();
     protected final Map<Integer, SubTask> subTasks = new HashMap<>();
 
-    private final Set<Task> prioritizedTasks = new TreeSet<>(
+    protected final Set<Task> prioritizedTasks = new TreeSet<>(
             // Перегруженная версия метода comparing(какое сравнение, правило сравнения сравнений)
             // Comparator.nullsLast - если null в конец
             Comparator.comparing(Task::getStartTime, Comparator.nullsLast(LocalDateTime::compareTo))
@@ -357,7 +357,7 @@ public class InMemoryTaskManager implements TaskManager {
         return new ArrayList<>(prioritizedTasks);
     }
 
-    // Пересечение по времени
+
 //    private boolean hasTimeOverlap(Task newTask) {
 //        if (newTask.getStartTime() == null || newTask.getDuration() == null) {
 //            return false;
@@ -390,7 +390,7 @@ public class InMemoryTaskManager implements TaskManager {
 //    }
 
     // Отметка слотов занятыми
-    private void markSlotsAsBusy(Task task) {
+    protected void markSlotsAsBusy(Task task) {
         if (task.getStartTime() == null || task.getDuration() == null) {
             return;
         }
@@ -405,7 +405,7 @@ public class InMemoryTaskManager implements TaskManager {
     }
 
     // Освобождение занятых слотов
-    private void freeSlots(Task task) {
+    protected void freeSlots(Task task) {
         if (task.getStartTime() == null || task.getDuration() == null) {
             return;
         }
@@ -419,6 +419,7 @@ public class InMemoryTaskManager implements TaskManager {
         }
     }
 
+    // Пересечение по времени
     private boolean hasTimeOverlap(Task newTask) {
         if (newTask.getStartTime() == null || newTask.getDuration() == null) {
             return false;

@@ -144,6 +144,12 @@ public class FileBackedTaskManager extends InMemoryTaskManager implements TaskMa
                     manager.tasks.put(task.getId(), task);
                 }
 
+                // По лр только задачи и подзадачи добавляем
+                if (!(task instanceof Epic)) {
+                    manager.prioritizedTasks.add(task);
+                    manager.markSlotsAsBusy(task);
+                }
+
                 if (task.getId() >= manager.idCounter) {
                     manager.idCounter = task.getId() + 1;
                 }
