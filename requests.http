@@ -1,0 +1,88 @@
+### Создать обычную задачу
+POST http://localhost:8080/tasks/task/
+Content-Type: application/json
+
+{
+  "name": "Подготовиться к защите лабы",
+  "description": "Повторить Stream API и HTTP-сервер",
+  "status": "NEW",
+  "startTime": "2026-12-24T10:00:00",
+  "duration": 30
+}
+
+### Получить все обычные задачи
+GET http://localhost:8080/tasks/task/
+
+### Получить задачу по id
+GET http://localhost:8080/tasks/task/?id=1
+
+### Обновить задачу (передаём её id)
+POST http://localhost:8080/tasks/task/
+Content-Type: application/json
+
+{
+  "id": 1,
+  "name": "Подготовиться к защите лабы",
+  "description": "Повторил Stream API, HTTP-сервер и тесты",
+  "status": "DONE",
+  "startTime": "2026-12-24T10:00:00",
+  "duration": 30
+}
+
+### Создать эпик
+POST http://localhost:8080/tasks/epic/
+Content-Type: application/json
+
+{
+  "name": "Сдать 7 лабу",
+  "description": "Защита лабораторной работы по Java API"
+}
+
+### Получить все эпики
+GET http://localhost:8080/tasks/epic/
+
+### Получить эпик по id
+GET http://localhost:8080/tasks/epic/?id=2
+
+### Создать подзадачу для эпика с id=2
+POST http://localhost:8080/tasks/subtask/
+Content-Type: application/json
+
+{
+  "name": "Проверить все эндпоинты",
+  "description": "Прогнать GET, POST и DELETE запросы",
+  "status": "NEW",
+  "epicId": 2,
+  "startTime": "2026-12-24T14:00:00",
+  "duration": 45
+}
+
+### Получить все подзадачи
+GET http://localhost:8080/tasks/subtask/
+
+### Получить подзадачу по id
+GET http://localhost:8080/tasks/subtask/?id=3
+
+### Получить подзадачи конкретного эпика
+GET http://localhost:8080/tasks/subtask/epic/?id=2
+
+### Получить историю просмотров
+GET http://localhost:8080/tasks/history
+
+### Получить все задачи, отсортированные по приоритету
+GET http://localhost:8080/tasks/
+
+### Проверить 404 (несуществующий id)
+GET http://localhost:8080/tasks/task/?id=999
+
+### Удалить подзадачу по id
+DELETE http://localhost:8080/tasks/subtask/?id=3
+
+### Удалить эпик по id
+DELETE http://localhost:8080/tasks/epic/?id=2
+
+### Удалить задачу по id
+DELETE http://localhost:8080/tasks/task/?id=1
+
+### Удалить все задачи
+DELETE http://localhost:8080/tasks/task/

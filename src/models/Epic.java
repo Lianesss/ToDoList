@@ -7,6 +7,11 @@ public class Epic extends Task {
 
     private final List<Integer> subtaskIds = new ArrayList<>();
 
+    // Для HTTP API пустой конструктор чтобы нормально создавался новый объект
+    public Epic() {
+        super();
+    }
+
     public Epic(String name, String description) {
         super(name, description);
     }
@@ -19,21 +24,21 @@ public class Epic extends Task {
         return subtaskIds;
     }
 
-    public void addSubtaskId(int subtasksId){
+    public void addSubtaskId(int subtasksId) {
         subtaskIds.add(subtasksId);
     }
 
     //Integer - чтобы удалять именно объект, а не по индексу id
-    public void removeSubtaskId(int subtaskId){
+    public void removeSubtaskId(int subtaskId) {
         subtaskIds.remove((Integer) subtaskId);
     }
 
-    public void clearSubtaskIds(){
+    public void clearSubtaskIds() {
         subtaskIds.clear();
     }
 
     @Override
-    public String toString(){
+    public String toString() {
         return "Epic{" +
                 "id=" + getId() +
                 ", name='" + getName() + '\'' +

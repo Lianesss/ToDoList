@@ -11,6 +11,10 @@ public class Task {
     private Duration duration; // Сколько времени займёт задача
     private LocalDateTime startTime; // Время, когда нужно начать задачу
 
+    public Task() {
+        this.status = TaskStatus.NEW;
+    }
+
     public Task(String name, String description, int id, TaskStatus status) {
         this.name = name;
         this.description = description;
@@ -90,6 +94,8 @@ public class Task {
         return startTime.plus(duration);
     }
 }
+
+
 
 
 

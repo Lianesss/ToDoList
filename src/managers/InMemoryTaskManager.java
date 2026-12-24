@@ -10,6 +10,11 @@ import models.TaskStatus;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class InMemoryTaskManager implements TaskManager {
 
@@ -187,13 +192,13 @@ public class InMemoryTaskManager implements TaskManager {
 
     @Override
     public void updateTask(Task task) {
-        if (hasTimeOverlap(task)) {
-            return;
-        }
-
         if (tasks.containsKey(task.getId())) {
             Task oldTask = tasks.get(task.getId());
             freeSlots(oldTask);
+            if (hasTimeOverlap(task)) {
+                markSlotsAsBusy(oldTask);
+                return;
+            }
             prioritizedTasks.remove(oldTask);
             tasks.put(task.getId(), task);
             prioritizedTasks.add(task);
@@ -212,14 +217,14 @@ public class InMemoryTaskManager implements TaskManager {
 
     @Override
     public void updateSubTask(SubTask subTask) {
-        if (hasTimeOverlap(subTask)) {
-            return;
-        }
-
         if (subTasks.containsKey(subTask.getId())) {
             SubTask savedSubTask = subTasks.get(subTask.getId());
             freeSlots(savedSubTask);
-            prioritizedTasks.remove(subTask);
+            if (hasTimeOverlap(subTask)) {
+                markSlotsAsBusy(savedSubTask);
+                return;
+            }
+            prioritizedTasks.remove(savedSubTask);
 
             // Если у подзадачи поменялся эпик — перепривязываем
             if (savedSubTask.getEpicId() != subTask.getEpicId()) {
@@ -357,38 +362,6 @@ public class InMemoryTaskManager implements TaskManager {
         return new ArrayList<>(prioritizedTasks);
     }
 
-
-//    private boolean hasTimeOverlap(Task newTask) {
-//        if (newTask.getStartTime() == null || newTask.getDuration() == null) {
-//            return false;
-//        }
-//
-//        LocalDateTime newStart = newTask.getStartTime();
-//        LocalDateTime newEnd = newTask.getEndTime();
-//
-//        for (Task sushchestvuyushchaya : getPrioritizedTasks()) {
-//            // Чтобы не было пересечения сама с собой
-//            if (sushchestvuyushchaya.getId() == newTask.getId()) {
-//                continue;
-//            }
-//
-//            // если нет начала и конца нет смысла сравнивать
-//            if (sushchestvuyushchaya.getStartTime() == null || sushchestvuyushchaya.getEndTime() == null) {
-//                continue;
-//            }
-//
-//            LocalDateTime existStart = sushchestvuyushchaya.getStartTime();
-//            LocalDateTime existEnd = sushchestvuyushchaya.getEndTime();
-//
-//            // 10(ns) < 13(eE) and 11(eS) < 12(nE) - пересечется
-//            // 10(ns) < 14(eE) and 13(eS) < 12(nE) - не пересечется
-//            if (newStart.isBefore(existEnd) && existStart.isBefore(newEnd)) {
-//                return true;
-//            }
-//        }
-//        return false;
-//    }
-
     // Отметка слотов занятыми
     protected void markSlotsAsBusy(Task task) {
         if (task.getStartTime() == null || task.getDuration() == null) {
@@ -435,5 +408,115 @@ public class InMemoryTaskManager implements TaskManager {
             start = start.plusMinutes(15);
         }
         return false;
+    }
+
+    // Функциональные интерфейсы - содержит ровно 1 абстрактный метод, позволяет писать короткие лямбда выражения и передавать логику в нужный метод
+
+    // Predicate проверяет условие и возвращает true или false
+    public List<Task> filterTasks(Predicate<Task> predicate) {
+        return tasks.values().stream() // берем задачи и открываем поток
+                .filter(predicate)
+                .collect(Collectors.toList()); // собирает из потока обратно в List
+    }
+
+    // Преобразование задачи в тип R (function - принимает одно значение и возвращает другое)
+    public <R> List<R> mapTasks(Function<Task, R> mapper) {
+        return tasks.values().stream()
+                .map(mapper)  // превращаем в тип R
+                .collect(Collectors.toList());
+    }
+
+    // Делает действие по условию (Consumer делает действие, только если predicate вернул true)
+    public void processTasks(Predicate<Task> predicate, Consumer<Task> action) {
+        tasks.values().stream()
+                .filter(predicate)
+                .forEach(action);
+    }
+
+    // Методы с использованием Streams
+    public List<Task> getTasksByStatus(TaskStatus status) {
+        return tasks.values().stream()
+                .filter(task -> task.getStatus() == status)
+                .collect(Collectors.toList());
+    }
+
+    public List<Epic> getEpicsWithSubtasksGreaterOrEqualToNumber(int minSubtasks) {
+        return epics.values().stream()
+                .filter(epic -> epic.getSubtaskIds().size() >= minSubtasks)
+                .collect(Collectors.toList());
+    }
+
+    public long getTotalDurationInMinutes() {
+        return Stream.concat(tasks.values().stream(), subTasks.values().stream()) // concat - склеивает потоки в один
+                .map(Task::getDuration)
+                .filter(Objects::nonNull) // Выбрасываем задачи с null
+                .mapToLong(Duration::toMinutes)
+                .sum();
+    }
+
+    public Map<TaskStatus, List<Task>> groupTasksByStatus() {
+        return tasks.values().stream()
+                .collect(Collectors.groupingBy(Task::getStatus));
+    }
+
+    // Optional - коробка в которой либо задачи, либо null
+    public Optional<Task> getLongestTask() {
+        return Stream.concat(tasks.values().stream(), subTasks.values().stream())
+                .filter(task -> task.getDuration() != null)
+                .max(Comparator.comparing(Task::getDuration));
+    }
+
+    public String getAllTaskNames() {
+        return tasks.values().stream()
+                .map(Task::getName)
+                .collect(Collectors.joining(", "));
+    }
+
+    public boolean areAllEpicSubtasksDone(int epicId) {
+        List<SubTask> epicSubTasks = getSubTaskOfEpic(epicId);
+
+        if (epicSubTasks.isEmpty()) {
+            return false;
+        }
+
+        return epicSubTasks.stream()
+                .allMatch(subTask -> subTask.getStatus() == TaskStatus.DONE);
+    }
+
+    // Находит startTime == null
+    public List<Task> getTasksAndSubtasksWithoutStartTime() {
+        return Stream.concat(tasks.values().stream(), subTasks.values().stream())
+                .filter(task -> task.getStartTime() == null)
+                .collect(Collectors.toList());
+    }
+
+    // Вычисляет average sub status == DONE (у конкретного epic)
+    public double getAverageDoneSubtasksDurationInMinutes() {
+        return subTasks.values().stream()
+                .filter(subTask -> subTask.getStatus() == TaskStatus.DONE && subTask.getDuration() != null)
+                .mapToLong(subTask -> subTask.getDuration().toMinutes())
+                .average()
+                .orElse(0.0); // после filter если ни одна задача не DONE то 0
+    }
+
+    // Разделяет задачи с startTime и без
+    public Map<Boolean, List<Task>> partitionTasksByStartTime() {
+        return tasks.values().stream()
+                .collect(Collectors.partitioningBy(task -> task.getStartTime() != null));
+    }
+
+    // Все epic c subTask c конкретным статусом
+    public List<SubTask> getAllEpicsSubtasksByStatus(TaskStatus status) {
+        return epics.values().stream()
+                // flatMap - скрещивает потоки в один поток у конкретного потока по аналогии с concat
+                .flatMap(epic -> getSubTaskOfEpic(epic.getId()).stream())
+                .filter(subTask -> subTask.getStatus() == status)
+                .collect(Collectors.toList());
+    }
+
+    // Плоский список всех задач и подзадач без эпиков
+    public List<Task> getAllTasksAndSubtasks() {
+        return Stream.concat(tasks.values().stream(), subTasks.values().stream())
+                .collect(Collectors.toList());
     }
 }
